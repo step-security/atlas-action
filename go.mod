@@ -6,7 +6,7 @@ require (
 	ariga.io/atlas v1.3.1-0.20261103101219-06ecb0780451
 	github.com/alecthomas/kong v0.8.0
 	github.com/fatih/color v1.17.0
-	github.com/hashicorp/go-retryablehttp v0.7.7
+	github.com/hashicorp/go-retryablehttp v0.7.8
 	github.com/magiconair/properties v1.8.10
 	github.com/mattn/go-sqlite3 v1.14.28
 	github.com/mitchellh/mapstructure v1.5.0
