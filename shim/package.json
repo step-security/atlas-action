@@ -1,0 +1,41 @@
+{
+  "name": "atlas-action",
+  "version": "1.18.3",
+  "description": "the shim logic to download the action binary",
+  "main": "dist/index.js",
+  "scripts": {
+    "format": "prettier --write *.js",
+    "format-check": "prettier --check *.js",
+    "lint": "tsc --noEmit --allowJs --checkJs --module node18 --strict false *.js",
+    "all": "npm run format && npm run lint && npm run shim",
+    "shim": "npm run shim:actions",
+    "shim:actions": "ncc build actions.js -o dist/actions"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/step-security/atlas-action.git"
+  },
+  "keywords": [
+    "atlas",
+    "atlasci",
+    "github",
+    "action"
+  ],
+  "author": "step-security",
+  "license": "Apache-2.0",
+  "bugs": {
+    "url": "https://github.com/step-security/atlas-action/issues"
+  },
+  "homepage": "https://github.com/step-security/atlas-actio#readme",
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@vercel/ncc": "0.38.4",
+    "prettier": "2.6.2",
+    "typescript": "6.0.3"
+  },
+  "dependencies": {
+    "@actions/core": "1.11.1",
+    "@actions/tool-cache": "2.0.2",
+    "axios": "^1.21.1"
+  }
+}

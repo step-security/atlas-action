@@ -1,0 +1,43 @@
+name: Release GitHub Actions
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag for the release"
+        required: true
+      working_directory:
+        description: "Directory holding package.json and the build (there is no action.yml at the repo root)"
+        required: false
+        default: "shim"
+      script:
+        description: "Build script to run in the working directory"
+        required: false
+        default: "npm run shim"
+      node_version:
+        description: "Node.js version used for the build"
+        required: false
+        default: "24"
+      setup_node:
+        description: "Force the Node.js setup and build steps, since the root has no node action.yml"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+
+    uses: step-security/reusable-workflows/.github/workflows/actions_release.yaml@v1
+    with:
+      tag: "${{ github.event.inputs.tag }}"
+      working_directory: ${{ inputs.working_directory || 'shim' }}
+      script: ${{ inputs.script || 'npm run shim' }}
+      node_version: ${{ inputs.node_version || '24' }}
+      setup_node: ${{ inputs.setup_node != false }}

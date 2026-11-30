@@ -1,0 +1,90 @@
+name: "Setup Atlas Action"
+description: "Build and run the atlas-action"
+inputs:
+  token:
+    description: "The GitHub token"
+    default: ${{ github.server_url == 'https://github.com' && github.token || '' }}
+    required: false
+runs:
+  using: "composite"
+  steps:
+    - name: Subscription check
+      env:
+        REPO_PRIVATE: ${{ github.event.repository.private }}
+      run: |
+        # validate subscription status
+        UPSTREAM="ariga/atlas-action"
+        ACTION_REPO="${GITHUB_ACTION_REPOSITORY:-}"
+        DOCS_URL="https://docs.stepsecurity.io/actions/stepsecurity-maintained-actions"
+
+        echo ""
+        echo -e "\033[1;36mStepSecurity Maintained Action\033[0m"
+        echo "Secure drop-in replacement for $UPSTREAM"
+        if [ "$REPO_PRIVATE" = "false" ]; then
+          echo -e "\033[32m✓ Free for public repositories\033[0m"
+        fi
+        echo -e "\033[36mLearn more:\033[0m $DOCS_URL"
+        echo ""
+
+        if [ "$REPO_PRIVATE" != "false" ]; then
+          SERVER_URL="${GITHUB_SERVER_URL:-https://github.com}"
+
+          if [ "$SERVER_URL" != "https://github.com" ]; then
+            BODY=$(printf '{"action":"%s","ghes_server":"%s"}' "$ACTION_REPO" "$SERVER_URL")
+          else
+            BODY=$(printf '{"action":"%s"}' "$ACTION_REPO")
+          fi
+
+          API_URL="https://agent.api.stepsecurity.io/v1/github/$GITHUB_REPOSITORY/actions/maintained-actions-subscription"
+
+          RESPONSE=$(curl --max-time 3 -s -w "%{http_code}" \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -d "$BODY" \
+            "$API_URL" -o /dev/null) && CURL_EXIT_CODE=0 || CURL_EXIT_CODE=$?
+
+          if [ $CURL_EXIT_CODE -ne 0 ]; then
+            echo "Timeout or API not reachable. Continuing to next step."
+          elif [ "$RESPONSE" = "403" ]; then
+            echo -e "::error::\033[1;31mThis action requires a StepSecurity subscription for private repositories.\033[0m"
+            echo -e "::error::\033[31mLearn how to enable a subscription: $DOCS_URL\033[0m"
+            exit 1
+          fi
+        fi
+      shell: bash
+    - id: cache-meta
+      run: |
+        # RUNNER_OS is set by the runner, and holds the same value as runner.os.
+        echo "key=${RUNNER_OS}-atlas-action-${ACTION_REF}" >> "$GITHUB_OUTPUT"
+        echo "path=$HOME/atlas-action" >> "$GITHUB_OUTPUT"
+      shell: bash
+      env:
+        ACTION_REF: ${{ github.action_ref }}
+    - uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      id: cache
+      with:
+        key: ${{ steps.cache-meta.outputs.key }}
+        path: ${{ steps.cache-meta.outputs.path }}
+    - if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+      uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+      with:
+        go-version-file: ${{ github.action_path }}/../go.mod
+        cache: false
+        token: ${{ inputs.token }}
+    - if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+      run: make -C .. install COMMIT="$(printf '%s' "$ACTION_REF" | cut -c1-7)"
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        ACTION_REF: ${{ github.action_ref }}
+        GOBIN: ${{ steps.cache-meta.outputs.path }}
+    - run: |
+        # Add the binary path to the PATH
+        echo "$ATLAS_ACTION_PATH" >> "$GITHUB_PATH"
+        # This ENV tell the shimjs to use the local binary instead of downloading it
+        echo "ATLAS_ACTION_LOCAL=1" >> "$GITHUB_ENV"
+      shell: bash
+      env:
+        ATLAS_ACTION_PATH: ${{ steps.cache-meta.outputs.path }}
+    - run: atlas-action --version
+      shell: bash
