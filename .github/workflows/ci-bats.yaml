@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: step-security/setup-atlas@release
+      - uses: step-security/setup-atlas@main
       - name: Setup Bats and bats libs
         id: setup-bats
         uses: step-security/bats-action@v4
