@@ -7,6 +7,19 @@ This repository contains GitHub Actions for working with [Atlas](https://atlasgo
 To learn more about the recommended way to build workflows, read our guide on 
 [Modern CI/CD for Databases](https://atlasgo.io/guides/modern-database-ci-cd).
 
+> [!WARNING]
+> **The `atlas-action` binary is downloaded from an external location at runtime.**
+> By default, each action in this repository downloads a prebuilt `atlas-action` binary from
+> `atlasbinaries.com` (falling back to `release.ariga.io`) and runs it on your runner, with access to your
+> `GITHUB_TOKEN`, `ATLAS_TOKEN` and database URLs. The binary is selected by the ref you use for the action.
+> It is not built from the source you pinned, and its checksum is not verified, so pinning the action by
+> commit SHA does not pin the code that is executed.
+>
+> **If you prefer to build the binary locally**, add the
+> [`step-security/atlas-action/setup`](#step-securityatlas-actionsetup) step before the other Atlas actions.
+> It builds `atlas-action` from the pinned source on your runner, and the other actions then use that binary
+> instead of downloading one.
+
 ## Actions
 
 | Action                                                                        | Description                                                                         |
@@ -1020,6 +1033,11 @@ any of them is graded `HIGH` or above.
 ### `step-security/atlas-action/setup`
 
 This action builds the binary of atlas-action on your pipeline, instead of downloading it from the internet. So you can pin it and other actions to specified commit.
+
+> [!WARNING]
+> Without this step, the other actions download the `atlas-action` binary from an external location
+> (`atlasbinaries.com`, falling back to `release.ariga.io`) and execute it without verifying a checksum.
+> If you wish to build the binary locally from the pinned source, use this step before the other Atlas actions.
 
 #### Inputs
 

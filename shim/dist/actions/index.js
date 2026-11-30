@@ -72,6 +72,19 @@ module.exports = async function run(action) {
       );
     }
     core.info(`Using version ${version}`);
+    // The binary is downloaded for the ref, so a ref that moves (a branch or a major tag) can change what runs.
+    if (version === "master") {
+      core.warning(
+        `The ref ${process.env.GITHUB_ACTION_REF ? `"${version}"` : "(empty, defaulting to master)"} is mutable: ` +
+          `the binary downloaded for it can change without any change to your workflow. ` +
+          `Pin the action to a full commit SHA, and add a step using step-security/atlas-action/setup to build the binary from source.`
+      );
+    } else if (!isCommitSHA && !/^v\d+\.\d+\.\d+/.test(version)) {
+      core.notice(
+        `The ref "${version}" is a floating tag, so the binary downloaded for it can change between runs. ` +
+          `To run reviewed code, pin the action to a full commit SHA and add a step using step-security/atlas-action/setup.`
+      );
+    }
     const toolName = "atlas-action";
     // We only cache the binary between steps of a single run.
     const cacheVersion = `${version}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
