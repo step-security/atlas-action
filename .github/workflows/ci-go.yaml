@@ -1,0 +1,146 @@
+name: Go Continuous Integration
+on:
+  pull_request:
+  workflow_call:
+jobs:
+  shim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20.x
+          cache: "npm"
+          cache-dependency-path: shim/package-lock.json
+      - name: Install
+        working-directory: shim
+        run: |
+          npm ci --ignore-scripts=false
+          npm run all
+      - name: verify no git diff
+        run: |
+          status=$(git status --porcelain)
+          if [ -n "$status" ]; then
+            echo "you need to run 'npm run all' and commit the changes"
+            echo "$status"
+            exit 1
+          fi
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Run `make manifest`
+        run: |
+          make manifest
+      - name: Verify no git-diff
+        run: |
+          status=$(git status --porcelain)
+          if [ -n "$status" ]; then
+            echo "you need to run 'make manifest' and commit the changes"
+            echo "$status"
+            exit 1
+          fi
+  golangci-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Run Go linters
+        uses: step-security/golangci-lint-action@v9
+        with:
+          args: --verbose --timeout=5m
+  migrate-down:
+    runs-on: ubuntu-latest
+    env:
+      ATLAS_ACTION_LOCAL: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go install ./cmd/atlas-action
+        env:
+          CGO_ENABLED: 0
+      - name: mock atlas
+        run: |
+          cp atlasaction/mock-atlas.sh $HOME/atlas
+          echo "$HOME" >> $GITHUB_PATH
+      - id: pending-approval
+        continue-on-error: true
+        uses: ./migrate/down
+        with:
+          dir: file://atlasaction/testdata/down
+          dev-url: sqlite://dev?mode=memory
+        env:
+          TEST_ARGS: 'migrate down --format {{ json . }} --dev-url sqlite://dev?mode=memory --context {"triggerType":"GITHUB_ACTION","triggerVersion":"v0.0.0"} --dir file://atlasaction/testdata/down'
+          TEST_STDOUT: '{"URL":"PENDING_URL","Status":"PENDING_USER"}'
+          TEST_EXIT_CODE: 1
+      - name: check-exit-code
+        if: steps.pending-approval.outcome == 'success'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            core.setFailed('expect to fail, but did not')
+      - id: pending-approval-wait
+        continue-on-error: true
+        uses: ./migrate/down
+        with:
+          dir: file://atlasaction/testdata/down
+          dev-url: sqlite://dev?mode=memory
+          wait-timeout: 5s
+        env:
+          TEST_ARGS: 'migrate down --format {{ json . }} --dev-url sqlite://dev?mode=memory --context {"triggerType":"GITHUB_ACTION","triggerVersion":"v0.0.0"} --dir file://atlasaction/testdata/down'
+          TEST_STDOUT: '{"URL":"PENDING_URL","Status":"PENDING_USER"}'
+          TEST_EXIT_CODE: 1
+      - name: check-exit-code-wait
+        if: steps.pending-approval-wait.outcome == 'success'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            core.setFailed('expect to fail, but did not')
+      - id: aborted
+        continue-on-error: true
+        uses: ./migrate/down
+        with:
+          dir: file://atlasaction/testdata/down
+          dev-url: sqlite://dev?mode=memory
+        env:
+          TEST_ARGS: 'migrate down --format {{ json . }} --dev-url sqlite://dev?mode=memory --context {"triggerType":"GITHUB_ACTION","triggerVersion":"v0.0.0"} --dir file://atlasaction/testdata/down'
+          TEST_STDOUT: '{"URL":"ABORTED_URL","Status":"ABORTED"}'
+          TEST_EXIT_CODE: 1
+      - name: check-exit-code
+        if: steps.aborted.outcome == 'success'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            core.setFailed('expect to fail, but did not')
+      - id: approved
+        uses: ./migrate/down
+        with:
+          dir: file://atlasaction/testdata/down
+          dev-url: sqlite://dev?mode=memory
+        env:
+          TEST_ARGS: 'migrate down --format {{ json . }} --dev-url sqlite://dev?mode=memory --context {"triggerType":"GITHUB_ACTION","triggerVersion":"v0.0.0"} --dir file://atlasaction/testdata/down'
+          TEST_STDOUT: '{"Planned":[{}],"Reverted":[{}],"Status":"APPROVED"}'
+      - id: applied
+        uses: ./migrate/down
+        with:
+          dir: file://atlasaction/testdata/down
+          dev-url: sqlite://dev?mode=memory
+        env:
+          TEST_ARGS: 'migrate down --format {{ json . }} --dev-url sqlite://dev?mode=memory --context {"triggerType":"GITHUB_ACTION","triggerVersion":"v0.0.0"} --dir file://atlasaction/testdata/down'
+          TEST_STDOUT: '{"Planned":[{}],"Reverted":[{}],"Status":"APPLIED"}'
+      - name: verify output
+        run: |
+          [[ "${{ steps.pending-approval.outputs.url }}" = PENDING_URL ]]
+          [[ "${{ steps.pending-approval-wait.outputs.url }}" = PENDING_URL ]]
+          [[ "${{ steps.aborted.outputs.url }}" = ABORTED_URL ]]
+          [[ "${{ steps.approved.outputs.planned_count }}" = 1 ]]
+          [[ "${{ steps.approved.outputs.reverted_count }}" = 1 ]]
+          [[ "${{ steps.applied.outputs.planned_count }}" = 1 ]]
+          [[ "${{ steps.applied.outputs.reverted_count }}" = 1 ]]
