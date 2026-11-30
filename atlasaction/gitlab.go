@@ -15,8 +15,8 @@ import (
 	"strconv"
 	"strings"
 
-	"ariga.io/atlas-action/internal/gitlab"
 	"ariga.io/atlas/atlasexec"
+	"github.com/step-security/atlas-action/internal/gitlab"
 )
 
 // GitLab is an implementation of the Action interface for Gitlab CI.

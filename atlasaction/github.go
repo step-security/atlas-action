@@ -15,9 +15,9 @@ import (
 	"strconv"
 	"strings"
 
-	"ariga.io/atlas-action/internal/github"
 	"ariga.io/atlas/atlasexec"
 	"github.com/sethvargo/go-githubactions"
+	"github.com/step-security/atlas-action/internal/github"
 	"golang.org/x/oauth2"
 )
 

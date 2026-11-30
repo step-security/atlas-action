@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"ariga.io/atlas-action/internal/teamcity"
 	"ariga.io/atlas/atlasexec"
 	"github.com/magiconair/properties"
+	"github.com/step-security/atlas-action/internal/teamcity"
 )
 
 type TeamCity struct {

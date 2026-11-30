@@ -228,7 +228,7 @@ EOF
   [[ "$output" == *"Using version 54eb978c022091c1ebf9a3c90806f36a977fad03"* ]]
   [[ "$output" != *"Invalid version"* ]]
   [[ "$output" == *"Failed to download"* ]]
-  [[ "$output" == *"ariga/atlas-action/setup"* ]]
+  [[ "$output" == *"step-security/atlas-action/setup"* ]]
 }
 
 @test "accepts version with v prefix" {

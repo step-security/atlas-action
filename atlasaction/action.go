@@ -29,11 +29,11 @@ import (
 	"text/template"
 	"time"
 
-	"ariga.io/atlas-action/atlasaction/cloud"
 	"ariga.io/atlas/atlasexec"
 	"ariga.io/atlas/sql/migrate"
 	"ariga.io/atlas/sql/sqlclient"
 	"github.com/fatih/color"
+	"github.com/step-security/atlas-action/atlasaction/cloud"
 )
 
 type (
@@ -201,8 +201,8 @@ type (
 		Act           Action                    // Act is the action that is running.
 		SCMType       atlasexec.SCMType         // Type of the SCM, e.g. "GITHUB" / "GITLAB" / "BITBUCKET".
 		SCMClient     func() (SCMClient, error) // SCMClient returns a SCMClient for the current action.
-		Repo          string                    // Repo is the repository name. e.g. "ariga/atlas-action".
-		RepoURL       string                    // RepoURL is full URL of the repository. e.g. "https://github.com/ariga/atlas-action".
+		Repo          string                    // Repo is the repository name. e.g. "step-security/atlas-action".
+		RepoURL       string                    // RepoURL is full URL of the repository. e.g. "https://github.com/step-security/atlas-action".
 		DefaultBranch string                    // DefaultBranch is the default branch of the repository.
 		Branch        string                    // Current Branch name.
 		Commit        string                    // Commit SHA.
@@ -222,7 +222,7 @@ type (
 	// PullRequest holds the pull request information.
 	PullRequest struct {
 		Number int    // Pull Request Number
-		URL    string // URL of the pull request. e.g "https://github.com/ariga/atlas-action/pull/1"
+		URL    string // URL of the pull request. e.g "https://github.com/step-security/atlas-action/pull/1"
 		Body   string // Body (description) of the pull request.
 		Commit string // Latest commit SHA.
 		Ref    string
@@ -230,7 +230,7 @@ type (
 	// Comment holds the comment information.
 	Comment struct {
 		Number int    // Pull Request Number
-		URL    string // URL of the comment, e.g "https://github.com/ariga/atlas-action/pull/1#issuecomment-1234567890"
+		URL    string // URL of the comment, e.g "https://github.com/step-security/atlas-action/pull/1#issuecomment-1234567890"
 		Body   string // Body (description) of the comment
 	}
 	SchemaLintReport struct {
@@ -471,7 +471,7 @@ func (a *Actions) Run(ctx context.Context, act string) error {
 	}
 }
 
-// MigrateApply runs the GitHub Action for "ariga/atlas-action/migrate/apply".
+// MigrateApply runs the GitHub Action for "step-security/atlas-action/migrate/apply".
 func (a *Actions) MigrateApply(ctx context.Context) error {
 	params := &atlasexec.MigrateApplyParams{
 		ConfigURL:       a.GetConfigURL(),
@@ -548,7 +548,7 @@ const (
 	StateApplied  = "APPLIED"
 )
 
-// MigrateDown runs the GitHub Action for "ariga/atlas-action/migrate/down".
+// MigrateDown runs the GitHub Action for "step-security/atlas-action/migrate/down".
 func (a *Actions) MigrateDown(ctx context.Context) (err error) {
 	params := &atlasexec.MigrateDownParams{
 		ConfigURL:       a.GetConfigURL(),
@@ -607,7 +607,7 @@ func (a *Actions) MigrateDown(ctx context.Context) (err error) {
 	return nil
 }
 
-// MigratePush runs the GitHub Action for "ariga/atlas-action/migrate/push"
+// MigratePush runs the GitHub Action for "step-security/atlas-action/migrate/push"
 func (a *Actions) MigratePush(ctx context.Context) error {
 	tc, err := a.GetTriggerContext(ctx)
 	if err != nil {
@@ -645,7 +645,7 @@ func (a *Actions) MigratePush(ctx context.Context) error {
 	return nil
 }
 
-// MigrateLint runs the GitHub Action for "ariga/atlas-action/migrate/lint"
+// MigrateLint runs the GitHub Action for "step-security/atlas-action/migrate/lint"
 func (a *Actions) MigrateLint(ctx context.Context) error {
 	dirName := a.GetInput("dir-name")
 	if dirName == "" {
@@ -712,7 +712,7 @@ func (a *Actions) MigrateLint(ctx context.Context) error {
 	return nil
 }
 
-// MigrateTest runs the GitHub Action for "ariga/atlas-action/migrate/test"
+// MigrateTest runs the GitHub Action for "step-security/atlas-action/migrate/test"
 func (a *Actions) MigrateTest(ctx context.Context) error {
 	result, err := a.Atlas.MigrateTest(ctx, &atlasexec.MigrateTestParams{
 		ConfigURL:       a.GetConfigURL(),
@@ -732,7 +732,7 @@ func (a *Actions) MigrateTest(ctx context.Context) error {
 	return nil
 }
 
-// MigrateAutoRebase runs the Action for "ariga/atlas-action/migrate/autorebase"
+// MigrateAutoRebase runs the Action for "step-security/atlas-action/migrate/autorebase"
 func (a *Actions) MigrateAutoRebase(ctx context.Context) error {
 	tc, err := a.GetTriggerContext(ctx)
 	if err != nil {
@@ -893,7 +893,7 @@ func (a *Actions) MigrateHash(ctx context.Context) error {
 	return nil
 }
 
-// MigrateSet runs the GitHub Action for "ariga/atlas-action/migrate/set".
+// MigrateSet runs the GitHub Action for "step-security/atlas-action/migrate/set".
 func (a *Actions) MigrateSet(ctx context.Context) error {
 	params := &atlasexec.MigrateSetParams{
 		ConfigURL:       a.GetConfigURL(),
@@ -912,7 +912,7 @@ func (a *Actions) MigrateSet(ctx context.Context) error {
 	return nil
 }
 
-// MigrateDiff runs the GitHub Action for "ariga/atlas-action/migrate/diff"
+// MigrateDiff runs the GitHub Action for "step-security/atlas-action/migrate/diff"
 func (a *Actions) MigrateDiff(ctx context.Context) error {
 	tc, err := a.GetTriggerContext(ctx)
 	if err != nil {
@@ -981,7 +981,7 @@ func (a *Actions) MigrateDiff(ctx context.Context) error {
 	return nil
 }
 
-// MigrateDrift runs the Action for "ariga/atlas-action/migrate/drift".
+// MigrateDrift runs the Action for "step-security/atlas-action/migrate/drift".
 func (a *Actions) MigrateDrift(ctx context.Context) error {
 	reports, err := a.Atlas.MigrateDriftSlice(ctx, &atlasexec.MigrateDriftParams{
 		ConfigURL:       a.GetConfigURL(),
@@ -1089,7 +1089,7 @@ func (a *Actions) exec(ctx context.Context, name string, args ...string) ([]byte
 	}
 }
 
-// SchemaPush runs the GitHub Action for "ariga/atlas-action/schema/push"
+// SchemaPush runs the GitHub Action for "step-security/atlas-action/schema/push"
 func (a *Actions) SchemaPush(ctx context.Context) error {
 	tc, err := a.GetTriggerContext(ctx)
 	if err != nil {
@@ -1130,7 +1130,7 @@ func (a *Actions) SchemaPush(ctx context.Context) error {
 	return nil
 }
 
-// SchemaLint runs the GitHub Action for "ariga/atlas-action/schema/lint"
+// SchemaLint runs the GitHub Action for "step-security/atlas-action/schema/lint"
 func (a *Actions) SchemaLint(ctx context.Context) error {
 	tc, err := a.GetTriggerContext(ctx)
 	switch {
@@ -1201,7 +1201,7 @@ func (a *Actions) SchemaLint(ctx context.Context) error {
 	return nil
 }
 
-// SchemaTest runs the GitHub Action for "ariga/atlas-action/schema/test"
+// SchemaTest runs the GitHub Action for "step-security/atlas-action/schema/test"
 func (a *Actions) SchemaTest(ctx context.Context) error {
 	result, err := a.Atlas.SchemaTest(ctx, &atlasexec.SchemaTestParams{
 		ConfigURL: a.GetConfigURL(),
@@ -1220,7 +1220,7 @@ func (a *Actions) SchemaTest(ctx context.Context) error {
 	return nil
 }
 
-// SchemaPlan runs the GitHub Action for "ariga/atlas-action/schema/plan"
+// SchemaPlan runs the GitHub Action for "step-security/atlas-action/schema/plan"
 func (a *Actions) SchemaPlan(ctx context.Context) error {
 	// Check the inputs before creating the plan, as they are only read when reporting it.
 	for _, in := range []struct{ name, v1, v2 string }{
@@ -1345,7 +1345,7 @@ func (a *Actions) SchemaPlan(ctx context.Context) error {
 	return nil
 }
 
-// SchemaPlanApprove runs the GitHub Action for "ariga/atlas-action/schema/plan/approve"
+// SchemaPlanApprove runs the GitHub Action for "step-security/atlas-action/schema/plan/approve"
 func (a *Actions) SchemaPlanApprove(ctx context.Context) error {
 	tc, err := a.GetTriggerContext(ctx)
 	switch {
@@ -1442,7 +1442,7 @@ func isDeployPlan(name string) bool {
 	return strings.HasPrefix(name, "commit-")
 }
 
-// SchemaApply runs the GitHub Action for "ariga/atlas-action/schema/apply"
+// SchemaApply runs the GitHub Action for "step-security/atlas-action/schema/apply"
 func (a *Actions) SchemaApply(ctx context.Context) (err error) {
 	var results []*atlasexec.SchemaApply
 	// Determine if the approval process should be used.
@@ -1685,7 +1685,7 @@ func approveCommand(f *atlasexec.SchemaPlanFile) string {
 	return "atlas schema plan approve --url " + f.URL
 }
 
-// ScriptExec runs the Action for "ariga/atlas-action/script/exec"
+// ScriptExec runs the Action for "step-security/atlas-action/script/exec"
 func (a *Actions) ScriptExec(ctx context.Context) error {
 	run, err := a.Atlas.ScriptExec(ctx, &atlasexec.ScriptExecParams{
 		ConfigURL: a.GetConfigURL(),
@@ -1701,7 +1701,7 @@ func (a *Actions) ScriptExec(ctx context.Context) error {
 	return a.reportScriptRun("exec", run)
 }
 
-// ScriptQuery runs the Action for "ariga/atlas-action/script/query"
+// ScriptQuery runs the Action for "step-security/atlas-action/script/query"
 func (a *Actions) ScriptQuery(ctx context.Context) error {
 	run, err := a.Atlas.ScriptQuery(ctx, &atlasexec.ScriptQueryParams{
 		ConfigURL: a.GetConfigURL(),
@@ -1717,7 +1717,7 @@ func (a *Actions) ScriptQuery(ctx context.Context) error {
 	return a.reportScriptRun("query", run)
 }
 
-// ScriptLoop runs the Action for "ariga/atlas-action/script/loop"
+// ScriptLoop runs the Action for "step-security/atlas-action/script/loop"
 func (a *Actions) ScriptLoop(ctx context.Context) error {
 	run, err := a.Atlas.ScriptLoop(ctx, &atlasexec.ScriptLoopParams{
 		ConfigURL: a.GetConfigURL(),
@@ -1733,7 +1733,7 @@ func (a *Actions) ScriptLoop(ctx context.Context) error {
 	return a.reportScriptRun("loop", run)
 }
 
-// ScriptTest runs the Action for "ariga/atlas-action/script/test"
+// ScriptTest runs the Action for "step-security/atlas-action/script/test"
 func (a *Actions) ScriptTest(ctx context.Context) error {
 	result, err := a.Atlas.ScriptTest(ctx, &atlasexec.ScriptTestParams{
 		ConfigURL: a.GetConfigURL(),
@@ -1751,7 +1751,7 @@ func (a *Actions) ScriptTest(ctx context.Context) error {
 	return nil
 }
 
-// ScriptPush runs the Action for "ariga/atlas-action/script/push"
+// ScriptPush runs the Action for "step-security/atlas-action/script/push"
 func (a *Actions) ScriptPush(ctx context.Context) error {
 	rsp, err := a.Atlas.ScriptPush(ctx, &atlasexec.ScriptPushParams{
 		ConfigURL: a.GetConfigURL(),
@@ -1842,7 +1842,7 @@ func (a *Actions) reportScriptRun(cmd string, run *atlasexec.ScriptExec) error {
 	return nil
 }
 
-// SecurityScan runs the Action for "ariga/atlas-action/security/scan"
+// SecurityScan runs the Action for "step-security/atlas-action/security/scan"
 func (a *Actions) SecurityScan(ctx context.Context) error {
 	c, ok := a.Atlas.(SecurityScanner)
 	if !ok {
@@ -1920,7 +1920,7 @@ func (a *Actions) SecurityScan(ctx context.Context) error {
 	return nil
 }
 
-// MonitorSchema runs the Action for "ariga/atlas-action/monitor/schema"
+// MonitorSchema runs the Action for "step-security/atlas-action/monitor/schema"
 func (a *Actions) MonitorSchema(ctx context.Context) error {
 	if err := a.RequiredInputs("cloud-token"); err != nil {
 		return err
@@ -2002,7 +2002,7 @@ func (a *Actions) MonitorSchema(ctx context.Context) error {
 	return nil
 }
 
-// CloudRepoCreate runs the Action for "ariga/atlas-action/create-repo".
+// CloudRepoCreate runs the Action for "step-security/atlas-action/create-repo".
 func (a *Actions) CloudRepoCreate(ctx context.Context) error {
 	params := &atlasexec.CloudRepoCreateParams{
 		Name:   a.GetInput("name"),

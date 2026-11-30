@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"ariga.io/atlas-action/atlasaction"
 	"github.com/rogpeppe/go-internal/testscript"
+	"github.com/step-security/atlas-action/atlasaction"
 	"github.com/stretchr/testify/require"
 )
 

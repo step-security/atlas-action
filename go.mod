@@ -1,4 +1,4 @@
-module ariga.io/atlas-action
+module github.com/step-security/atlas-action
 
 go 1.26.10
 

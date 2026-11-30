@@ -115,7 +115,7 @@ run() {
         v*) ;;
         *)
           log_error "Invalid version: $version (must start with 'v' or be a full 40-character commit SHA)"
-          log_error "Alternatively, add a setup step using ariga/atlas-action/setup to build the binary in your CI/CD."
+          log_error "Alternatively, add a setup step using step-security/atlas-action/setup to build the binary in your CI/CD."
           exit 1 ;;
       esac
     fi
@@ -142,7 +142,7 @@ run() {
           log_error "Failed to download atlas-action binary from all sources."
           log_error "If you are pinning the action by commit SHA, the binary for this commit may not be available."
           log_error "To fix this, add a setup step before running atlas-action:"
-          log_error "  - uses: ariga/atlas-action/setup@${version}"
+          log_error "  - uses: step-security/atlas-action/setup@${version}"
           log_error "This will build the atlas-action binary directly in your CI environment."
           exit 1
         fi

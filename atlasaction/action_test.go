@@ -28,15 +28,15 @@ import (
 	"testing"
 	"time"
 
-	"ariga.io/atlas-action/atlasaction"
-	"ariga.io/atlas-action/atlasaction/cloud"
-	"ariga.io/atlas-action/internal/cmdapi"
 	"ariga.io/atlas/atlasexec"
 	"ariga.io/atlas/sql/migrate"
 	"ariga.io/atlas/sql/sqlcheck"
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/rogpeppe/go-internal/diff"
 	"github.com/rogpeppe/go-internal/testscript"
+	"github.com/step-security/atlas-action/atlasaction"
+	"github.com/step-security/atlas-action/atlasaction/cloud"
+	"github.com/step-security/atlas-action/internal/cmdapi"
 	"github.com/stretchr/testify/require"
 )
 
@@ -4324,9 +4324,9 @@ func TestCloudRepoCreate(t *testing.T) {
 		var capturedParams *atlasexec.CloudRepoCreateParams
 		act := &mockAction{
 			inputs: map[string]string{
-				"name":        "payments",
-				"type":        "MIGRATION",
-				"driver":      "mysql",
+				"name":   "payments",
+				"type":   "MIGRATION",
+				"driver": "mysql",
 			},
 		}
 		atlas := &mockAtlas{

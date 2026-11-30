@@ -17,9 +17,9 @@ import (
 	"strconv"
 	"strings"
 
-	"ariga.io/atlas-action/internal/azuredevops"
 	"ariga.io/atlas/atlasexec"
 	"github.com/fatih/color"
+	"github.com/step-security/atlas-action/internal/azuredevops"
 	"golang.org/x/oauth2"
 )
 

@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"ariga.io/atlas-action/atlasaction"
 	"ariga.io/atlas/atlasexec"
 	"ariga.io/atlas/sql/schema"
 	"github.com/rogpeppe/go-internal/testscript"
+	"github.com/step-security/atlas-action/atlasaction"
 	"github.com/stretchr/testify/require"
 )
 

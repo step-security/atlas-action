@@ -25,25 +25,25 @@ To learn more about the recommended way to build workflows, read our guide on
 | Action                                                                        | Description                                                                         |
 |-------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | [step-security/setup-atlas](#arigasetup-atlas)                                        | Setup the Atlas CLI and optionally login to Atlas Cloud                             |
-| [step-security/atlas-action/copilot](#arigaatlas-actioncopilot)                       | Talk to Atlas Copilot.                                                              |
-| [step-security/atlas-action/migrate/apply](#arigaatlas-actionmigrateapply)            | Applies a migration directory on a target database                                  |
-| [step-security/atlas-action/migrate/autorebase](#arigaatlas-actionmigrateautorebase)  | Automatically resolves `atlas.sum` conflicts and rebases the migration directory onto the target branch. |
-| [step-security/atlas-action/migrate/hash](#arigaatlas-actionmigratehash)              | Automatically generate a hash of the schema migrations directory, and commit it to the migration directory. |
-| [step-security/atlas-action/migrate/diff](#arigaatlas-actionmigratediff)              | Automatically generate versioned migrations whenever the schema is changed, and commit them to the migration directory. |
-| [step-security/atlas-action/migrate/down](#arigaatlas-actionmigratedown)              | Reverts deployed migration files on a target database                               |
-| [step-security/atlas-action/migrate/drift](#arigaatlas-actionmigratedrift)            | Detect schema drift between a target database and its migration history             |
-| [step-security/atlas-action/migrate/lint](#arigaatlas-actionmigratelint)              | CI for database schema changes with Atlas                                           |
-| [step-security/atlas-action/migrate/push](#arigaatlas-actionmigratepush)              | Push the current version of your migration directory to Atlas Cloud.                |
-| [step-security/atlas-action/migrate/set](#arigaatlas-actionmigrateset)                | Edits the revision table to consider all migrations up to and including the given version to be applied. |
-| [step-security/atlas-action/migrate/test](#arigaatlas-actionmigratetest)              | CI for database schema changes with Atlas                                           |
-| [step-security/atlas-action/monitor/schema](#arigaatlas-actionmonitorschema)          | Sync the database schema to Atlas Cloud.                                            |
-| [step-security/atlas-action/schema/apply](#arigaatlas-actionschemaapply)              | Applies schema changes to a target database                                         |
-| [step-security/atlas-action/schema/lint](#arigaatlas-actionschemalint)                | Lint database schema with Atlas                                                     |
-| [step-security/atlas-action/schema/plan](#arigaatlas-actionschemaplan)                | Plan a declarative migration to move from the current state to the desired state    |
-| [step-security/atlas-action/schema/plan/approve](#arigaatlas-actionschemaplanapprove) | Approve a migration plan by its URL                                                 |
-| [step-security/atlas-action/schema/push](#arigaatlas-actionschemapush)                | Push a schema version with an optional tag to Atlas                                 |
-| [step-security/atlas-action/schema/test](#arigaatlas-actionschematest)                | Run schema tests against the desired schema                                         |
-| [step-security/atlas-action/security/scan](#arigaatlas-actionsecurityscan)            | Scan databases for security issues with Atlas                                       |
+| [step-security/atlas-action/copilot](#step-securityatlas-actioncopilot)                       | Talk to Atlas Copilot.                                                              |
+| [step-security/atlas-action/migrate/apply](#step-securityatlas-actionmigrateapply)            | Applies a migration directory on a target database                                  |
+| [step-security/atlas-action/migrate/autorebase](#step-securityatlas-actionmigrateautorebase)  | Automatically resolves `atlas.sum` conflicts and rebases the migration directory onto the target branch. |
+| [step-security/atlas-action/migrate/hash](#step-securityatlas-actionmigratehash)              | Automatically generate a hash of the schema migrations directory, and commit it to the migration directory. |
+| [step-security/atlas-action/migrate/diff](#step-securityatlas-actionmigratediff)              | Automatically generate versioned migrations whenever the schema is changed, and commit them to the migration directory. |
+| [step-security/atlas-action/migrate/down](#step-securityatlas-actionmigratedown)              | Reverts deployed migration files on a target database                               |
+| [step-security/atlas-action/migrate/drift](#step-securityatlas-actionmigratedrift)            | Detect schema drift between a target database and its migration history             |
+| [step-security/atlas-action/migrate/lint](#step-securityatlas-actionmigratelint)              | CI for database schema changes with Atlas                                           |
+| [step-security/atlas-action/migrate/push](#step-securityatlas-actionmigratepush)              | Push the current version of your migration directory to Atlas Cloud.                |
+| [step-security/atlas-action/migrate/set](#step-securityatlas-actionmigrateset)                | Edits the revision table to consider all migrations up to and including the given version to be applied. |
+| [step-security/atlas-action/migrate/test](#step-securityatlas-actionmigratetest)              | CI for database schema changes with Atlas                                           |
+| [step-security/atlas-action/monitor/schema](#step-securityatlas-actionmonitorschema)          | Sync the database schema to Atlas Cloud.                                            |
+| [step-security/atlas-action/schema/apply](#step-securityatlas-actionschemaapply)              | Applies schema changes to a target database                                         |
+| [step-security/atlas-action/schema/lint](#step-securityatlas-actionschemalint)                | Lint database schema with Atlas                                                     |
+| [step-security/atlas-action/schema/plan](#step-securityatlas-actionschemaplan)                | Plan a declarative migration to move from the current state to the desired state    |
+| [step-security/atlas-action/schema/plan/approve](#step-securityatlas-actionschemaplanapprove) | Approve a migration plan by its URL                                                 |
+| [step-security/atlas-action/schema/push](#step-securityatlas-actionschemapush)                | Push a schema version with an optional tag to Atlas                                 |
+| [step-security/atlas-action/schema/test](#step-securityatlas-actionschematest)                | Run schema tests against the desired schema                                         |
+| [step-security/atlas-action/security/scan](#step-securityatlas-actionsecurityscan)            | Scan databases for security issues with Atlas                                       |
 
 ## Examples
 

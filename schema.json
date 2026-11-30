@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-04/schema#",
-  "id": "https://github.com/ariga/atlas-action/blob/master/schema.json",
+  "id": "https://github.com/step-security/atlas-action/blob/main/schema.json",
   "title": "atlas-action",
   "type": "object",
   "additionalProperties": false,

@@ -1,1 +1,1 @@
-require('../shim/dist')('copilot');
+require('../shim/dist/actions')('copilot')

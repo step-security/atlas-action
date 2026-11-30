@@ -8,7 +8,7 @@ import (
 	"context"
 	"os"
 
-	"ariga.io/atlas-action/internal/cmdapi"
+	"github.com/step-security/atlas-action/internal/cmdapi"
 )
 
 var (

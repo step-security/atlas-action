@@ -9,7 +9,7 @@ import (
 	"errors"
 	"testing"
 
-	"ariga.io/atlas-action/internal/teamcity"
+	"github.com/step-security/atlas-action/internal/teamcity"
 	"github.com/stretchr/testify/require"
 )
 

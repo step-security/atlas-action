@@ -9,9 +9,9 @@ import (
 	"os"
 	"testing"
 
-	"ariga.io/atlas-action/atlasaction"
-	"ariga.io/atlas-action/internal/cmdapi"
 	"ariga.io/atlas/atlasexec"
+	"github.com/step-security/atlas-action/atlasaction"
+	"github.com/step-security/atlas-action/internal/cmdapi"
 	"github.com/stretchr/testify/require"
 )
 

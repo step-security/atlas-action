@@ -15,8 +15,8 @@ import (
 	"os"
 	"strings"
 
-	"ariga.io/atlas-action/atlasaction"
 	"github.com/spf13/cobra"
+	"github.com/step-security/atlas-action/atlasaction"
 )
 
 // root represents the root command when called without any subcommands.

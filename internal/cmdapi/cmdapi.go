@@ -11,9 +11,9 @@ import (
 	"os"
 	"os/exec"
 
-	"ariga.io/atlas-action/atlasaction"
-	"ariga.io/atlas-action/atlasaction/cloud"
 	"github.com/alecthomas/kong"
+	"github.com/step-security/atlas-action/atlasaction"
+	"github.com/step-security/atlas-action/atlasaction/cloud"
 )
 
 func Main(ctx context.Context, version, commit string) int {

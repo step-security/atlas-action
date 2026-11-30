@@ -16,7 +16,7 @@ import (
 	"ariga.io/atlas/atlasexec"
 )
 
-// Copilot runs the GitHub Action for "ariga/atlas-action/copilot".
+// Copilot runs the GitHub Action for "step-security/atlas-action/copilot".
 func (a *Actions) Copilot(ctx context.Context) error {
 	tc, err := a.GetTriggerContext(ctx)
 	if err != nil {

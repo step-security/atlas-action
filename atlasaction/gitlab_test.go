@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"ariga.io/atlas-action/atlasaction"
-	"ariga.io/atlas-action/internal/gitlab"
 	"github.com/rogpeppe/go-internal/testscript"
+	"github.com/step-security/atlas-action/atlasaction"
+	"github.com/step-security/atlas-action/internal/gitlab"
 	"github.com/stretchr/testify/require"
 )
 

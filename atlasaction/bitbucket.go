@@ -18,9 +18,9 @@ import (
 	"strings"
 	"testing"
 
-	"ariga.io/atlas-action/internal/bitbucket"
 	"ariga.io/atlas/atlasexec"
 	"github.com/fatih/color"
+	"github.com/step-security/atlas-action/internal/bitbucket"
 	"golang.org/x/oauth2"
 )
 

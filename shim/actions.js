@@ -62,7 +62,7 @@ module.exports = async function run(action) {
       throw new Error(
         `Invalid version: ${version}. ` +
           `If you are pinning by commit SHA, please use the full 40-character hash. ` +
-          `Alternatively, add a step to build the binary using ariga/atlas-action/setup.`
+          `Alternatively, add a step to build the binary using step-security/atlas-action/setup.`
       );
     }
     core.info(`Using version ${version}`);
@@ -106,7 +106,7 @@ module.exports = async function run(action) {
               `Failed to download atlas-action binary from all sources.\n` +
                 `If you are pinning the action by commit SHA, the binary for this commit may not be available.\n` +
                 `To fix this, add a setup step before running atlas-action:\n\n` +
-                `  - uses: ariga/atlas-action/setup@${version}\n\n` +
+                `  - uses: step-security/atlas-action/setup@${version}\n\n` +
                 `This will build the atlas-action binary directly in your CI environment.`
             );
           }
