@@ -53,8 +53,8 @@ lib/**/*
 # IDE files
 .idea/
 
-# the binary file for the atlas-action
-atlas-action*
+# the binary file for the atlas-action (anchored to the root so cmd/atlas-action/ is not ignored)
+/atlas-action*
 
 # the extension file for Azure DevOps marketplace
 ariga.atlas-action-*.vsix
