@@ -1,5 +1,5 @@
 {
-  "name": "shimjs",
+  "name": "atlas-action",
   "version": "1.18.3",
   "description": "the shim logic to download the action binary",
   "main": "dist/index.js",
@@ -36,6 +36,6 @@
   "dependencies": {
     "@actions/core": "1.11.1",
     "@actions/tool-cache": "2.0.2",
-    "axios": "1.21.1"
+    "axios": "^1.21.1"
   }
 }
