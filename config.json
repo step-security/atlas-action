@@ -1,0 +1,12 @@
+{
+  "$comment": "Managed automatically when syncing with upstream. Do not edit by hand.",
+  "schema_version": 1,
+  "onboarding_type": "copied",
+  "action_type": "node",
+  "upstream": {
+    "repository": "ariga/atlas-action",
+    "synced_tag": "v1.18.3",
+    "synced_commit": "31da11891c7af90800255e9d4d33f6b07d79ab5e",
+    "archived": false
+  }
+}
