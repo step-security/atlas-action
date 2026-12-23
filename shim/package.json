@@ -34,7 +34,7 @@
     "typescript": "6.0.3"
   },
   "dependencies": {
-    "@actions/core": "1.11.1",
+    "@actions/core": "3.0.1",
     "@actions/tool-cache": "2.0.2",
     "axios": "^1.21.1"
   }
