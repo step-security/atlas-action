@@ -43,3 +43,4 @@ jobs:
       repo-name: "atlas-action"
       node_version: ${{ inputs.node_version || '24' }}
       script: ${{ inputs.script || 'npm ci --prefix shim && npm run shim --prefix shim' }}
+      mode: ${{ github.event_name == 'pull_request' && 'verify' || inputs.mode }}
