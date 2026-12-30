@@ -51,6 +51,9 @@ module.exports = async function run(action) {
   // The subscription check must run before anything else.
   await validateSubscription();
   const binaryName = "atlas-action";
+  // The bare name in local mode, found on the PATH; otherwise the path of the
+  // downloaded file, so that no PATH lookup decides what runs.
+  let bin = binaryName;
   // Check for local mode (for testing)
   if (process.env.ATLAS_ACTION_LOCAL === "1") {
     // In the local mode, the atlas-action binary is expected to be in the PATH
@@ -80,46 +83,56 @@ module.exports = async function run(action) {
           `To run reviewed code, pin the action to a full commit SHA and add a step using step-security/atlas-action/setup.`
       );
     }
-    const toolName = "atlas-action";
-    // We only cache the binary between steps of a single run.
-    const cacheVersion = `${version}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
-    let toolPath = toolCache.find(toolName, cacheVersion);
-    // Tool Path is the directory where the binary is located. If it is not found, download it.
-    if (!toolPath || !fs.existsSync(path.join(toolPath, binaryName))) {
+    // Later steps of the job reuse the binary from RUNNER_TEMP, which the runner
+    // empties at the start and end of each job.
+    const binDir = path.join(
+      process.env.RUNNER_TEMP,
+      `${binaryName}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}-${version}`
+    );
+    bin = path.join(binDir, binaryName);
+    if (fs.existsSync(bin)) {
+      core.debug(`Using downloaded binary: ${bin}`);
+    } else {
       const primaryUrl = `https://atlasbinaries.com/atlas-action/atlas-action-${version}`;
       const fallbackUrl = `https://release.ariga.io/atlas-action/atlas-action-${version}`;
-      const dest = path.join(process.cwd(), "atlas-action");
-      // The action can be run in the same job multiple times.
-      // And the cache is only updated after the job is done.
-      if (fs.existsSync(dest)) {
-        core.debug(`Using downloaded binary: ${dest}`);
-      } else {
-        core.info(`Downloading atlas-action binary: ${primaryUrl} to ${dest}`);
+      // Download to a new file in RUNNER_TEMP and rename it, so a step that is
+      // cancelled mid-download leaves no partial binary for the next one.
+      let tmp;
+      core.info(`Downloading atlas-action binary: ${primaryUrl}`);
+      try {
+        tmp = await toolCache.downloadTool(primaryUrl);
+      } catch (err) {
+        core.warning(`Primary server failed (${err.message}), falling back to release.ariga.io`);
+        core.info(`Downloading atlas-action binary: ${fallbackUrl}`);
         try {
-          await toolCache.downloadTool(primaryUrl, dest);
-        } catch (err) {
-          core.warning(`Primary server failed (${err.message}), falling back to release.ariga.io`);
-          core.info(`Downloading atlas-action binary: ${fallbackUrl} to ${dest}`);
-          try {
-            await toolCache.downloadTool(fallbackUrl, dest);
-          } catch (err2) {
-            throw new Error(
-              `Failed to download atlas-action binary from all sources.\n` +
-                `If you are pinning the action by commit SHA, the binary for this commit may not be available.\n` +
-                `To fix this, add a setup step before running atlas-action:\n\n` +
-                `  - uses: step-security/atlas-action/setup@${version}\n\n` +
-                `This will build the atlas-action binary directly in your CI environment.`
-            );
-          }
+          tmp = await toolCache.downloadTool(fallbackUrl);
+        } catch (err2) {
+          throw new Error(
+            `Failed to download atlas-action binary from all sources.\n` +
+              `If you are pinning the action by commit SHA, the binary for this commit may not be available.\n` +
+              `To fix this, add a setup step before running atlas-action:\n\n` +
+              `  - uses: step-security/atlas-action/setup@${version}\n\n` +
+              `This will build the atlas-action binary directly in your CI environment.`
+          );
         }
-        fs.chmodSync(dest, "700");
       }
-      toolPath = await toolCache.cacheFile(dest, binaryName, toolName, cacheVersion);
+      fs.chmodSync(tmp, "755");
+      fs.mkdirSync(binDir, { recursive: true });
+      fs.renameSync(tmp, bin);
     }
-    core.addPath(toolPath);
+    core.addPath(binDir);
   }
-  const { status, error } = childProcess.spawnSync(binaryName, ["--action", action], {
+  const child = childProcess.spawn(bin, ["--action", action], {
     stdio: "inherit"
+  });
+  // On cancellation, the runner signals only this process. Pass the signal on,
+  // so atlas-action can stop atlas and report before it exits. Listening also
+  // keeps node from exiting on the signal before atlas-action does.
+  process.on("SIGINT", () => child.kill("SIGINT"));
+  process.on("SIGTERM", () => child.kill("SIGTERM"));
+  const { status, error } = await new Promise(resolve => {
+    child.on("error", error => resolve({ status: null, error }));
+    child.on("close", status => resolve({ status }));
   });
   if (status !== 0 || error) {
     core.error(error);
