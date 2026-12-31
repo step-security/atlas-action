@@ -5,7 +5,7 @@ go 1.26.12
 require (
 	ariga.io/atlas v1.4.1-0.20261210101452-151ad51ab77c
 	github.com/alecthomas/kong v0.8.0
-	github.com/fatih/color v1.17.0
+	github.com/fatih/color v1.19.0
 	github.com/hashicorp/go-retryablehttp v0.7.7
 	github.com/magiconair/properties v1.8.10
 	github.com/mattn/go-sqlite3 v1.14.28
@@ -30,7 +30,7 @@ require (
 	github.com/hashicorp/hcl/v2 v2.23.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/kr/pretty v0.3.0 // indirect
-	github.com/mattn/go-colorable v0.1.13 // indirect
+	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/mitchellh/go-wordwrap v1.0.1 // indirect
 	github.com/pmezard/go-difflib v1.0.0 // indirect
