@@ -662,10 +662,10 @@ jobs:
       pull-requests: read
     runs-on: ubuntu-latest
     steps:
-    - uses: step-security/setup-atlas@main
+    - uses: step-security/setup-atlas@v0
       with:
         cloud-token: ${{ secrets.ATLAS_TOKEN }}
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         # Use personal access token to trigger workflows after the branches are pushed by the action.
         token: ${{ secrets.PAT }}

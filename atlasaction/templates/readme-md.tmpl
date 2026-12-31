@@ -366,7 +366,7 @@ Automatically resolves `atlas.sum` conflicts and rebases the migration directory
 > 
 > After the rebase is done and a commit is pushed by the action, no `push` workflows are triggered, and the `pull_request` workflows wait for approval, unless the action is running with a personal access token (PAT).
 >```
->   - uses: actions/checkout@v4
+>   - uses: actions/checkout@v7
 >     with:
 >       token: ${{$oc}} secrets.PAT {{$cc}}
 >```
@@ -398,7 +398,7 @@ jobs:
     - uses: step-security/setup-atlas@v0
       with:
         cloud-token: ${{$oc}} secrets.ATLAS_TOKEN {{$cc}}
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         # Use personal access token to trigger workflows after commits are pushed by the action.
         token: ${{$oc}} secrets.PAT {{$cc}}
@@ -441,7 +441,7 @@ jobs:
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -551,10 +551,10 @@ jobs:
       pull-requests: read
     runs-on: ubuntu-latest
     steps:
-    - uses: step-security/setup-atlas@main
+    - uses: step-security/setup-atlas@v0
       with:
         cloud-token: ${{$oc}} secrets.ATLAS_TOKEN {{$cc}}
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         # Use personal access token to trigger workflows after the branches are pushed by the action.
         token: ${{$oc}} secrets.PAT {{$cc}}
@@ -627,7 +627,7 @@ Automatically resolves `atlas.sum` out of sync issues by re-generating the `atla
 > 
 > After the rehash is done and a commit is pushed by the action, no other workflows will be triggered unless the action is running with a personal access token (PAT).
 >```
->   - uses: actions/checkout@v4
+>   - uses: actions/checkout@v7
 >     with:
 >       token: ${{$oc}} secrets.PAT {{$cc}}
 >```
@@ -655,7 +655,7 @@ jobs:
     - uses: step-security/setup-atlas@v0
       with:
         cloud-token: ${{$oc}} secrets.ATLAS_TOKEN {{$cc}}
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         # Use personal access token to trigger workflows after commits are pushed by the action.
         token: ${{$oc}} secrets.PAT {{$cc}}
@@ -678,7 +678,7 @@ Automatically generate versioned migrations whenever the schema is changed, and 
 >
 > After committing the changes to the migration directory, no other workflows will be triggered unless the action is run with a personal access token (PAT).
 >```
->   - uses: actions/checkout@v4
+>   - uses: actions/checkout@v7
 >     with:
 >       token: ${{$oc}} secrets.PAT {{$cc}}
 >```
@@ -704,7 +704,7 @@ jobs:
     - uses: step-security/setup-atlas@v0
       with:
         cloud-token: ${{$oc}} secrets.ATLAS_TOKEN {{$cc}}
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         # Use personal access token to trigger workflows after commits are pushed by the action.
         token: ${{$oc}} secrets.PAT {{$cc}}
