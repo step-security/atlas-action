@@ -1,4 +1,5 @@
 // Copyright 2021-present The Atlas Authors. All rights reserved.
+// Copyright 2026-present The StepSecurity Authors. All rights reserved.
 // This source code is licensed under the Apache 2.0 license found
 // in the LICENSE file in the root directory of this source tree.
 
@@ -23,9 +24,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/step-security/atlas-action/internal/github"
 	"ariga.io/atlas/atlasexec"
 	"ariga.io/atlas/sql/migrate"
+	"github.com/step-security/atlas-action/internal/github"
 )
 
 const (
