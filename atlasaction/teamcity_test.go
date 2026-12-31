@@ -27,27 +27,27 @@ func TestTeamCity_SCMDetection(t *testing.T) {
 	}{
 		{
 			name:        "github.com HTTPS",
-			repoURL:     "https://github.com/ariga/atlas-action.git",
+			repoURL:     "https://github.com/step-security/atlas-action.git",
 			expectedSCM: atlasexec.SCMTypeGithub,
 		},
 		{
 			name:        "GitHub Enterprise with .github.com",
-			repoURL:     "https://gh.github.com/ariga/atlas-action.git",
+			repoURL:     "https://gh.github.com/step-security/atlas-action.git",
 			expectedSCM: atlasexec.SCMTypeGithub,
 		},
 		{
 			name:        "gitlab.com HTTPS",
-			repoURL:     "https://gitlab.com/ariga/atlas-action.git",
+			repoURL:     "https://gitlab.com/step-security/atlas-action.git",
 			expectedSCM: atlasexec.SCMTypeGitlab,
 		},
 		{
 			name:        "GitLab self-hosted with .gitlab.com",
-			repoURL:     "https://eu.gitlab.com/ariga/atlas-action.git",
+			repoURL:     "https://eu.gitlab.com/step-security/atlas-action.git",
 			expectedSCM: atlasexec.SCMTypeGitlab,
 		},
 		{
 			name:        "bitbucket.org HTTPS",
-			repoURL:     "https://bitbucket.org/ariga/atlas-action.git",
+			repoURL:     "https://bitbucket.org/step-security/atlas-action.git",
 			expectedSCM: atlasexec.SCMTypeBitbucket,
 		},
 		{
@@ -150,7 +150,7 @@ func TestTeamCity(t *testing.T) {
 			propsContent := `teamcity.projectName=test-project
 build.vcs.number=abc123
 teamcity.build.branch=main
-vcsroot.url=https://github.com/ariga/atlas-action.git`
+vcsroot.url=https://github.com/step-security/atlas-action.git`
 			if err := os.WriteFile(propsFile, []byte(propsContent), 0600); err != nil {
 				return err
 			}

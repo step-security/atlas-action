@@ -5,8 +5,8 @@
   "action_type": "node",
   "upstream": {
     "repository": "ariga/atlas-action",
-    "synced_tag": "v1.18.3",
-    "synced_commit": "31da11891c7af90800255e9d4d33f6b07d79ab5e",
+    "synced_tag": "v1.19.4",
+    "synced_commit": "166a26c99612b9967710446c642f83ee4f208800",
     "archived": false
   }
 }

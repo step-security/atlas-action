@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -102,6 +103,21 @@ type (
 		CommentPlan(context.Context, *TriggerContext, *atlasexec.SchemaPlan) error
 		// CommentSchemaLint comments on the pull request with the schema lint report.
 		CommentSchemaLint(context.Context, *TriggerContext, *SchemaLintReport) error
+	}
+	// StackClient is implemented by the SCM clients that support stacked pull requests.
+	StackClient interface {
+		// OpenPullRequests returns the open pull requests whose head is the given branch
+		// (if not empty), and whose base is the given branch (if not empty).
+		OpenPullRequests(_ context.Context, head, base string) ([]*PullRequest, error)
+		// Stack returns the stack of pull requests with the given number, or nil if there is none.
+		Stack(_ context.Context, number int) (*Stack, error)
+		// BranchHistory returns the heads the branch had, as the SCM recorded its
+		// changes, even before a pull request was opened for it.
+		BranchHistory(_ context.Context, branch string) (*BranchHistory, error)
+		// ForcePushes returns the heads the branch had before and after each of its
+		// force-pushes that the SCM recorded, newest first. The error wraps
+		// github.ErrNotFound if the SCM does not record the changes of branches.
+		ForcePushes(_ context.Context, branch string) ([]string, error)
 	}
 	Logger interface {
 		// Infof logs an info message.
@@ -207,6 +223,7 @@ type (
 		DefaultBranch string                    // DefaultBranch is the default branch of the repository.
 		Branch        string                    // Current Branch name.
 		Commit        string                    // Commit SHA.
+		Before        string                    // Commit SHA the branch pointed to before the push that triggered the action, if known.
 		Actor         *Actor                    // Actor is the user who triggered the action.
 		RerunCmd      string                    // RerunCmd is the command to rerun the action.
 
@@ -227,6 +244,30 @@ type (
 		Body   string // Body (description) of the pull request.
 		Commit string // Latest commit SHA.
 		Ref    string
+		Base   string // Base branch of the pull request, if known.
+		Stack  int    // Number of the stack the pull request belongs to, or 0 if it is not stacked.
+	}
+	// Stack is a stack of pull requests: a chain of pull requests in the same repository,
+	// where the bottom one targets the stack base (its trunk), and each of the others
+	// targets the head branch of the pull request below it.
+	Stack struct {
+		Number int          // Number of the stack.
+		Base   string       // Base branch of the stack, its trunk.
+		Layers []StackLayer // Pull requests of the stack, from the bottom to the top.
+	}
+	// BranchHistory is the record of the heads a branch had.
+	BranchHistory struct {
+		Heads     []string // Commits the branch pointed to before and after each recorded change, newest first.
+		Created   bool     // Whether the record goes back to the creation of the branch, and so holds every head it had.
+		Rewritten bool     // Whether the record has a force-push or a deletion of the branch.
+	}
+	// StackLayer is a pull request in a stack.
+	StackLayer struct {
+		Number int    // Pull request number.
+		Branch string // Head branch of the pull request.
+		Base   string // Base branch of the pull request.
+		Open   bool   // Whether the pull request is open.
+		Merged bool   // Whether the pull request was merged.
 	}
 	// Comment holds the comment information.
 	Comment struct {
@@ -237,6 +278,11 @@ type (
 	SchemaLintReport struct {
 		URL []string `json:"URL,omitempty"` // Redacted schema URLs
 		*atlasexec.SchemaLintReport
+	}
+	// MigrateLintReport is the data of the migrate lint comment.
+	MigrateLintReport struct {
+		DirName string // The dir-name input, which tells apart projects that lint the same path.
+		*atlasexec.SummaryReport
 	}
 	// Copilot contains both the prompt and the response from Atlas Copilot.
 	Copilot struct {
@@ -566,7 +612,7 @@ func (a *Actions) MigrateDown(ctx context.Context) (err error) {
 	}
 	var run *atlasexec.MigrateDown
 	printed := false
-	if err := a.waitingForApproval(func() (bool, error) {
+	if err := a.waitingForApproval(ctx, func() (bool, error) {
 		run, err = a.Atlas.MigrateDown(ctx, params)
 		if err != nil {
 			a.SetOutput("error", err.Error())
@@ -739,6 +785,15 @@ func (a *Actions) MigrateAutoRebase(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if a.GetBoolInput("stack") {
+		return a.migrateAutoRebaseStacks(ctx, tc)
+	}
+	return a.migrateAutoRebaseBranch(ctx, tc, "")
+}
+
+// migrateAutoRebaseBranch rebases the migration files of the branch onto the base branch. If head is set, the
+// branch is pushed only if the remote branch still points to it.
+func (a *Actions) migrateAutoRebaseBranch(ctx context.Context, tc *TriggerContext, head string) error {
 	var (
 		remote     = a.GetInputDefault("remote", "origin")
 		currBranch = tc.Branch
@@ -829,7 +884,11 @@ func (a *Actions) MigrateAutoRebase(ctx context.Context) error {
 		fmt.Sprintf("%s: rebase migration files", dirPath)); err != nil {
 		return fmt.Errorf("failed to commit changes: %w", err)
 	}
-	if _, err = a.exec(ctx, "git", "push", remote, currBranch); err != nil {
+	push := []string{"push", remote, currBranch}
+	if head != "" {
+		push = []string{"push", fmt.Sprintf("--force-with-lease=refs/heads/%s:%s", currBranch, head), remote, currBranch}
+	}
+	if _, err = a.exec(ctx, "git", push...); err != nil {
 		return fmt.Errorf("failed to push changes: %w", err)
 	}
 	a.Infof("Migrations rebased successfully")
@@ -1488,14 +1547,14 @@ func (a *Actions) schemaApplyWithApproval(ctx context.Context) ([]*atlasexec.Sch
 	if err != nil {
 		return nil, err
 	}
-	// Extract repo name from the URL it's provided. e.g. "atlas://repo-name?tag=tag-name"
+	// Repo names may nest: "atlas://team/app?tag=x" is the repo "atlas://team/app".
 	u, err := a.GetURLInput("to")
 	if err != nil {
 		return nil, err
 	}
 	var repo string
 	if u.Scheme == "atlas" {
-		repo = fmt.Sprintf("%s://%s", u.Scheme, u.Host)
+		repo = "atlas://" + path.Join(u.Host, u.Path)
 	}
 	// Wait for the schema plan to be approved and apply the changes. Without the
 	// wait-timeout input, the plan is checked once, and applying a plan that is
@@ -1506,7 +1565,7 @@ func (a *Actions) schemaApplyWithApproval(ctx context.Context) ([]*atlasexec.Sch
 			printed bool
 		)
 		a.SetOutput("plan", f.URL)
-		err := a.waitingForApproval(func() (bool, error) {
+		err := a.waitingForApproval(ctx, func() (bool, error) {
 			plans, err := a.Atlas.SchemaPlanList(ctx, a.schemaPlanListParams(
 				func(p *atlasexec.SchemaPlanListParams) {
 					p.From = a.GetArrayInput("url")
@@ -2034,8 +2093,9 @@ func (a *Actions) cloudClient(ctx context.Context, tokenInput string) (CloudClie
 // ErrApprovalTimeout is returned when the timeout is exceeded in the approval process.
 var ErrApprovalTimeout = errors.New("approval process timed out")
 
-// waitingForApproval waits for the plan to be approved.
-func (a *Actions) waitingForApproval(isStop func() (bool, error)) error {
+// waitingForApproval waits for the plan to be approved. It returns ctx.Err() if
+// the context is done while waiting, e.g., when the CI job is cancelled.
+func (a *Actions) waitingForApproval(ctx context.Context, isStop func() (bool, error)) error {
 	// Based on the retry configuration values, retry the action if there is an error.
 	var (
 		interval = a.GetDurationInput("wait-interval")
@@ -2055,7 +2115,11 @@ func (a *Actions) waitingForApproval(isStop func() (bool, error)) error {
 		if time.Since(started) >= timeout {
 			return ErrApprovalTimeout
 		}
-		time.Sleep(interval)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(interval):
+		}
 	}
 	return nil
 }
@@ -2468,9 +2532,9 @@ func renderPlanComment(tc *TriggerContext, c *PlanComment, limit int) (string, e
 // past them start collapsed.
 const openObjects = 15
 
-// LintComment is the data of the change summary that GitHub adds to the migrate lint comment.
+// LintComment is the data of the migrate lint comment on GitHub, which adds a change summary.
 type LintComment struct {
-	Report     *atlasexec.SummaryReport
+	Report     *MigrateLintReport
 	SummarySQL bool // Show the statements of each object in the summary.
 }
 
@@ -2925,7 +2989,7 @@ func redactedURL(s string) (string, error) {
 
 // commentMarker creates a hidden marker to identify the comment as one created by this action.
 func commentMarker(id string) string {
-	return fmt.Sprintf(`<!-- generated by ariga/atlas-action for %v -->`, id)
+	return fmt.Sprintf(`<!-- generated by step-security/atlas-action for %v -->`, id)
 }
 
 func schemaLintCommentID(tc *TriggerContext) string {

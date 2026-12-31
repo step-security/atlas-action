@@ -328,6 +328,38 @@ func TestMigrateDown(t *testing.T) {
 		require.EqualError(t, actions.MigrateDown(context.Background()), "plan approval pending, review here: URL")
 		require.GreaterOrEqual(t, counter, 3)
 	})
+
+	t.Run("wait cancelled", func(t *testing.T) {
+		tt := setup(t)
+		tt.setupConfigWithLogin(t, "", "")
+		tt.setInput("env", "test")
+		tt.setInput("wait-interval", "1h")
+		tt.setInput("wait-timeout", "2h")
+		// A cancelled job must not wait out the interval: the CI platform
+		// kills the job a few seconds after it asks it to stop.
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		actions, err := atlasaction.New(
+			atlasaction.WithAction(tt.act),
+			atlasaction.WithAtlas(&mockAtlas{
+				migrateDown: func(context.Context, *atlasexec.MigrateDownParams) (*atlasexec.MigrateDown, error) {
+					cancel() // The job is cancelled while the plan is pending.
+					return &atlasexec.MigrateDown{
+						URL:    "URL",
+						Status: "PENDING_USER",
+					}, nil
+				},
+			}))
+		require.NoError(t, err)
+		done := make(chan error, 1)
+		go func() { done <- actions.MigrateDown(ctx) }()
+		select {
+		case err := <-done:
+			require.ErrorIs(t, err, context.Canceled)
+		case <-time.After(10 * time.Second):
+			t.Fatal("MigrateDown kept waiting for approval after the context was cancelled")
+		}
+	})
 }
 
 func TestSchemaApplyWithApproval(t *testing.T) {
@@ -532,6 +564,53 @@ You can approve the plan by visiting: https://a8m.atlasgo.cloud/schemas/1/plans/
 		}`)
 		require.ErrorContains(t, tt.newActs(t).SchemaApply(context.Background()), "cannot apply a migration plan in a PENDING state")
 	})
+
+	for _, tc := range []struct{ to, repo string }{
+		{to: "atlas://team/app?tag=x", repo: "atlas://team/app"},
+		{to: "atlas://app?tag=x", repo: "atlas://app"},
+	} {
+		t.Run("repo of "+tc.to, func(t *testing.T) {
+			var (
+				calls []string
+				plan  = &atlasexec.SchemaPlanFile{URL: tc.repo + "/plans/p"}
+			)
+			m := &mockAtlas{
+				schemaPlanList: func(_ context.Context, p *atlasexec.SchemaPlanListParams) ([]atlasexec.SchemaPlanFile, error) {
+					calls = append(calls, "list "+p.Repo)
+					// No plan is pending before this deployment creates one.
+					if len(calls) == 1 {
+						return nil, nil
+					}
+					return []atlasexec.SchemaPlanFile{{URL: plan.URL, Status: "APPROVED"}}, nil
+				},
+				schemaPlan: func(_ context.Context, p *atlasexec.SchemaPlanParams) (*atlasexec.SchemaPlan, error) {
+					calls = append(calls, "plan "+p.Repo)
+					return &atlasexec.SchemaPlan{
+						File: plan,
+						Lint: &atlasexec.SummaryReport{Files: []*atlasexec.FileReport{{Error: "destructive changes detected"}}},
+					}, nil
+				},
+				schemaApplySlice: func(_ context.Context, p *atlasexec.SchemaApplyParams) ([]*atlasexec.SchemaApply, error) {
+					calls = append(calls, "apply "+p.PlanURL)
+					return nil, nil
+				},
+			}
+			act := &mockAction{
+				inputs:  map[string]string{"lint-review": "ERROR", "to": tc.to},
+				trigger: &atlasaction.TriggerContext{},
+			}
+			a, err := atlasaction.New(atlasaction.WithAction(act), atlasaction.WithAtlas(m))
+			require.NoError(t, err)
+			require.NoError(t, a.SchemaApply(context.Background()))
+			require.Equal(t, []string{
+				"list " + tc.repo,
+				"plan " + tc.repo,
+				"plan " + tc.repo,
+				"list " + tc.repo,
+				"apply " + plan.URL,
+			}, calls)
+		})
+	}
 }
 
 type (
@@ -753,6 +832,7 @@ type mockAtlas struct {
 	migrateLs         func(context.Context, *atlasexec.MigrateLsParams) (string, error)
 	migrateLintError  func(context.Context, *atlasexec.MigrateLintParams) error
 	schemaInspect     func(context.Context, *atlasexec.SchemaInspectParams) (string, error)
+	schemaApplySlice  func(context.Context, *atlasexec.SchemaApplyParams) ([]*atlasexec.SchemaApply, error)
 	schemaPush        func(context.Context, *atlasexec.SchemaPushParams) (*atlasexec.SchemaPush, error)
 	schemaPlan        func(context.Context, *atlasexec.SchemaPlanParams) (*atlasexec.SchemaPlan, error)
 	schemaPlanList    func(context.Context, *atlasexec.SchemaPlanListParams) ([]atlasexec.SchemaPlanFile, error)
@@ -878,9 +958,9 @@ func (m *mockAtlas) SchemaPlanLint(ctx context.Context, p *atlasexec.SchemaPlanL
 	return m.schemaPlanLint(ctx, p)
 }
 
-// SchemaPlanStatus implements AtlasExec.
-func (m *mockAtlas) SchemaApplySlice(context.Context, *atlasexec.SchemaApplyParams) ([]*atlasexec.SchemaApply, error) {
-	panic("unimplemented")
+// SchemaApplySlice implements AtlasExec.
+func (m *mockAtlas) SchemaApplySlice(ctx context.Context, p *atlasexec.SchemaApplyParams) ([]*atlasexec.SchemaApply, error) {
+	return m.schemaApplySlice(ctx, p)
 }
 
 // MigrateDown implements AtlasExec.
@@ -2230,7 +2310,8 @@ func TestMigrateLint(t *testing.T) {
 		c, err := os.ReadFile(tt.env["GITHUB_STEP_SUMMARY"])
 		require.NoError(t, err)
 		sum := string(c)
-		require.Contains(t, sum, "<code>atlas migrate lint</code> on <strong>testdata/migrations_destructive</strong>")
+		heading, _, _ := strings.Cut(sum, "\n")
+		require.Equal(t, "<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>testdata/migrations_destructive</strong>", heading)
 		require.Contains(t, sum, "2 new migration files detected")
 		require.Contains(t, sum, "2 reports were found in analysis")
 		require.Contains(t, sum, `<a href="https://migration-lint-report-url" target="_blank">`)
@@ -2256,7 +2337,7 @@ func TestMigrateLint(t *testing.T) {
 			"drop table t1;\n"+
 			"```\n"+
 			"Ensure to run `atlas migrate hash --dir \"file://testdata/migrations_destructive\"` after applying the suggested changes.\n"+
-			"<!-- generated by ariga/atlas-action for Add a pre-migration check to ensure table \"t1\" is empty before dropping it -->", comments[0]["body"])
+			"<!-- generated by step-security/atlas-action for Add a pre-migration check to ensure table \"t1\" is empty before dropping it -->", comments[0]["body"])
 		require.Equal(t, float64(1), comments[0]["line"])
 		// Run Lint against a directory that has an existing suggestion comment, expecting a PATCH of the comment
 		err = tt.newActs(t).MigrateLint(context.Background())
@@ -2313,7 +2394,8 @@ func TestMigrateLint(t *testing.T) {
 		c, err := os.ReadFile(tt.env["GITHUB_STEP_SUMMARY"])
 		require.NoError(t, err)
 		sum := string(c)
-		require.Contains(t, sum, "<code>atlas migrate lint</code> on <strong>testdata/drop_column</strong>")
+		heading, _, _ := strings.Cut(sum, "\n")
+		require.Equal(t, "<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>testdata/drop_column</strong>", heading)
 		require.Contains(t, sum, "2 new migration files detected")
 		require.Contains(t, sum, "2 reports were found in analysis")
 		require.Contains(t, sum, `<a href="https://migration-lint-report-url" target="_blank">`)
@@ -2419,7 +2501,8 @@ func TestMigrateLint(t *testing.T) {
 		c, err := os.ReadFile(tt.env["GITHUB_STEP_SUMMARY"])
 		require.NoError(t, err)
 		sum := string(c)
-		require.Contains(t, sum, "<code>atlas migrate lint</code> on <strong>migrations_destructive</strong>")
+		heading, _, _ := strings.Cut(sum, "\n")
+		require.Equal(t, "<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>migrations_destructive</strong>", heading)
 		require.Contains(t, sum, "2 new migration files detected")
 		require.Contains(t, sum, "2 reports were found in analysis")
 		require.Contains(t, sum, `<a href="https://migration-lint-report-url" target="_blank">`)
@@ -2445,7 +2528,7 @@ func TestMigrateLint(t *testing.T) {
 			"drop table t1;\n"+
 			"```\n"+
 			"Ensure to run `atlas migrate hash --dir \"file://migrations_destructive\"` after applying the suggested changes.\n"+
-			"<!-- generated by ariga/atlas-action for Add a pre-migration check to ensure table \"t1\" is empty before dropping it -->", comments[0]["body"])
+			"<!-- generated by step-security/atlas-action for Add a pre-migration check to ensure table \"t1\" is empty before dropping it -->", comments[0]["body"])
 		require.Equal(t, float64(1), comments[0]["line"])
 		// Run Lint against a directory that has an existing suggestion comment, expecting a PATCH of the comment
 		err = tt.newActs(t).MigrateLint(context.Background())
@@ -2511,7 +2594,8 @@ func TestMigrateLint(t *testing.T) {
 		c, err := os.ReadFile(tt.env["GITHUB_STEP_SUMMARY"])
 		require.NoError(t, err)
 		sum := string(c)
-		require.Contains(t, sum, "<code>atlas migrate lint</code> on <strong>migrations_destructive</strong>")
+		heading, _, _ := strings.Cut(sum, "\n")
+		require.Equal(t, "<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>migrations_destructive</strong>", heading)
 		require.Contains(t, sum, "2 new migration files detected")
 		require.Contains(t, sum, "2 reports were found in analysis")
 		require.Contains(t, sum, `<a href="https://migration-lint-report-url" target="_blank">`)
@@ -2569,7 +2653,7 @@ func TestMigrateLint(t *testing.T) {
 			"`atlas migrate lint` completed successfully, no issues found\n", tt.out.String())
 		c, err := os.ReadFile(tt.env["GITHUB_STEP_SUMMARY"])
 		require.NoError(t, err)
-		require.Equal(t, `<code>atlas migrate lint</code> on <strong>testdata/migrations</strong>
+		require.Equal(t, `<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>testdata/migrations</strong>
 <table>
   <thead>
     <tr>
@@ -2606,7 +2690,7 @@ func TestMigrateLint(t *testing.T) {
 		require.Equal(t, "::error file=testdata/migrations_destructive/20230925192914.sql,line=1,title=destructive changes detected::Dropping table \"t1\" (DS102)%0A%0ADetails: https://atlasgo.io/lint/analyzers#DS102\n", tt.out.String())
 		c, err := os.ReadFile(tt.env["GITHUB_STEP_SUMMARY"])
 		require.NoError(t, err)
-		require.Equal(t, `<code>atlas migrate lint</code> on <strong>testdata/migrations_destructive</strong>
+		require.Equal(t, `<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>testdata/migrations_destructive</strong>
 <table>
   <thead>
     <tr>
@@ -2662,7 +2746,7 @@ func TestMigrateLint(t *testing.T) {
 		tt.cli = &mockAtlas{migrateLintError: migrateLintReport(t, r, atlasexec.ErrLint)}
 		err := tt.newActs(t).MigrateLint(context.Background())
 		require.EqualError(t, err, "`atlas migrate lint` completed with errors")
-		require.Equal(t, destructiveSummary+"<!-- generated by ariga/atlas-action for test-dir-slug -->", comment)
+		require.Equal(t, destructiveSummary+"<!-- generated by step-security/atlas-action for test-dir-slug -->", comment)
 	})
 	t.Run("lint summary - with diagnostics file not included in the pull request", func(t *testing.T) {
 		tt := newT(t, nil)
@@ -2707,7 +2791,8 @@ func TestMigrateLint(t *testing.T) {
 		c, err := os.ReadFile(tt.env["GITHUB_STEP_SUMMARY"])
 		require.NoError(t, err)
 		sum := string(c)
-		require.Contains(t, sum, "<code>atlas migrate lint</code> on <strong>testdata/diagnostics</strong>")
+		heading, _, _ := strings.Cut(sum, "\n")
+		require.Equal(t, "<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>testdata/diagnostics</strong>", heading)
 		require.Contains(t, sum, "2 new migration files detected")
 		require.Contains(t, sum, "1 reports were found in analysis")
 		require.Contains(t, sum, `<a href="https://migration-lint-report-url" target="_blank">`)
@@ -2729,7 +2814,8 @@ func TestMigrateLint(t *testing.T) {
 		c, err := os.ReadFile(tt.env["GITHUB_STEP_SUMMARY"])
 		require.NoError(t, err)
 		sum := string(c)
-		require.Contains(t, sum, "<code>atlas migrate lint</code> on <strong>testdata/migrations</strong>")
+		heading, _, _ := strings.Cut(sum, "\n")
+		require.Equal(t, "<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>testdata/migrations</strong>", heading)
 		require.Contains(t, sum, "1 new migration file detected")
 		require.Contains(t, sum, "No issues found")
 		require.Contains(t, sum, `<a href="https://migration-lint-report-url" target="_blank">`)
@@ -2753,7 +2839,7 @@ func TestMigrateLint(t *testing.T) {
 			Method string
 		}
 		var ghPayloads []ghPayload
-		commentRegex := regexp.MustCompile("<!-- generated by ariga/atlas-action for [a-zA-Z-]* -->")
+		commentRegex := regexp.MustCompile("<!-- generated by step-security/atlas-action for [a-zA-Z-]* -->")
 		ghMock := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			var payload struct {
 				Body string `json:"body"`
@@ -2777,7 +2863,7 @@ func TestMigrateLint(t *testing.T) {
 				comments := `[
             					{"id": 123, "body": "first awesome comment"},
             					{"id": 456, "body": "may the force be with you"},
-            					{"id": 789, "body": "<!-- generated by ariga/atlas-action for other-dir-slug -->"}
+            					{"id": 789, "body": "<!-- generated by step-security/atlas-action for other-dir-slug -->"}
             				]`
 				_, err := writer.Write([]byte(comments))
 				require.NoError(t, err)
@@ -2824,7 +2910,7 @@ func TestMigrateLint(t *testing.T) {
 			if !strings.Contains(gh.Body, "No issues found") {
 				return false
 			}
-			return strings.Contains(gh.Body, "generated by ariga/atlas-action for test-dir-slug")
+			return strings.Contains(gh.Body, "generated by step-security/atlas-action for test-dir-slug")
 		})
 		require.NotEqual(t, -1, found)
 		// Run Lint but this time with lint errors expected
@@ -2839,7 +2925,7 @@ func TestMigrateLint(t *testing.T) {
 			if !strings.Contains(gh.Body, "2 reports were found in analysis") {
 				return false
 			}
-			return strings.Contains(gh.Body, "generated by ariga/atlas-action for test-dir-slug")
+			return strings.Contains(gh.Body, "generated by step-security/atlas-action for test-dir-slug")
 		})
 		require.NotEqual(t, -1, found)
 		// Run Lint against a directory that has an existing comment, expecting a PATCH
@@ -2854,7 +2940,7 @@ func TestMigrateLint(t *testing.T) {
 			if !strings.Contains(gh.Body, "2 reports were found in analysis") {
 				return false
 			}
-			return strings.Contains(gh.Body, "generated by ariga/atlas-action for other-dir-slug")
+			return strings.Contains(gh.Body, "generated by step-security/atlas-action for other-dir-slug")
 		})
 		require.NotEqual(t, -1, found)
 		// Run Lint with input errors, no calls to github api should be made
@@ -3036,7 +3122,7 @@ func destructiveReport() *atlasexec.SummaryReport {
 }
 
 // destructiveSummary is the step summary of destructiveReport without a report URL.
-const destructiveSummary = `<code>atlas migrate lint</code> on <strong>testdata/migrations_destructive</strong>
+const destructiveSummary = `<strong>test-dir-slug</strong> · <code>atlas migrate lint</code> on <strong>testdata/migrations_destructive</strong>
 <table>
   <thead>
     <tr>
@@ -3206,21 +3292,21 @@ func TestSchemaPlan(t *testing.T) {
 		commentEdited  int
 	)
 	h := http.NewServeMux()
-	h.HandleFunc("GET /repos/ariga/atlas-action/issues/1/comments", func(w http.ResponseWriter, r *http.Request) {
+	h.HandleFunc("GET /repos/step-security/atlas-action/issues/1/comments", func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "Bearer token", r.Header.Get("Authorization"))
 		if commentCounter == 0 {
 			fmt.Fprint(w, `[]`) // No comments
 		} else { // Existing comment
-			fmt.Fprintf(w, `[{"id":1,"body":"<!-- generated by ariga/atlas-action for %v -->"}]`, "pr-1-Rl4lBdMk")
+			fmt.Fprintf(w, `[{"id":1,"body":"<!-- generated by step-security/atlas-action for %v -->"}]`, "pr-1-Rl4lBdMk")
 		}
 	})
-	h.HandleFunc("POST /repos/ariga/atlas-action/issues/1/comments", func(w http.ResponseWriter, r *http.Request) {
+	h.HandleFunc("POST /repos/step-security/atlas-action/issues/1/comments", func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "Bearer token", r.Header.Get("Authorization"))
 		commentCounter++
 		w.WriteHeader(http.StatusCreated)
 		fmt.Fprint(w, `{}`)
 	})
-	h.HandleFunc("PATCH /repos/ariga/atlas-action/issues/comments/1", func(w http.ResponseWriter, r *http.Request) {
+	h.HandleFunc("PATCH /repos/step-security/atlas-action/issues/comments/1", func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "Bearer token", r.Header.Get("Authorization"))
 		commentEdited++
 		fmt.Fprint(w, `{}`)
@@ -3312,13 +3398,13 @@ func TestSchemaPlan(t *testing.T) {
 				SCMClient: func() (atlasaction.SCMClient, error) {
 					return scm, nil
 				},
-				Repo:    "ariga/atlas-action",
-				RepoURL: "https://github.com/ariga/atlas-action",
+				Repo:    "step-security/atlas-action",
+				RepoURL: "https://github.com/step-security/atlas-action",
 				Branch:  "g/feature-1",
 				Commit:  "commit-id",
 				PullRequest: &atlasaction.PullRequest{
 					Number: 1,
-					URL:    "https://github.com/ariga/atlas-action/pull/1",
+					URL:    "https://github.com/step-security/atlas-action/pull/1",
 					Commit: "commit-id",
 				},
 			},
@@ -3425,8 +3511,8 @@ func TestSchemaPlanNameInputs(t *testing.T) {
 		return &mockAction{
 			inputs: inputs,
 			trigger: &atlasaction.TriggerContext{
-				Repo:    "ariga/atlas-action",
-				RepoURL: "https://github.com/ariga/atlas-action",
+				Repo:    "step-security/atlas-action",
+				RepoURL: "https://github.com/step-security/atlas-action",
 				Branch:  "feature/name-format",
 				Commit:  "deadbeefcafebabe",
 				SCMClient: func() (atlasaction.SCMClient, error) {
@@ -3557,8 +3643,8 @@ func TestSchemaPlanApprove(t *testing.T) {
 			SCMClient: func() (atlasaction.SCMClient, error) {
 				return &mockSCM{baseURL: srv.URL, comments: make(map[string]struct{})}, nil
 			},
-			Repo:    "ariga/atlas-action",
-			RepoURL: "https://github.com/ariga/atlas-action",
+			Repo:    "step-security/atlas-action",
+			RepoURL: "https://github.com/step-security/atlas-action",
 			Branch:  "g/feature-1",
 			Commit:  "commit-id",
 		},
@@ -3836,11 +3922,12 @@ func (m *mockSCM) CommentCopilot(_ context.Context, _ int, c *atlasaction.Copilo
 }
 
 func (m *mockSCM) CommentLint(ctx context.Context, tc *atlasaction.TriggerContext, r *atlasexec.SummaryReport) error {
-	comment, err := atlasaction.RenderTemplate("migrate-lint.tmpl", r, tc)
+	id := tc.Act.GetInput("dir-name")
+	comment, err := atlasaction.RenderTemplate("migrate-lint.tmpl", &atlasaction.MigrateLintReport{DirName: id, SummaryReport: r}, tc)
 	if err != nil {
 		return err
 	}
-	return m.comment(ctx, tc.PullRequest, tc.Act.GetInput("dir-name"), comment)
+	return m.comment(ctx, tc.PullRequest, id, comment)
 }
 
 func (m *mockSCM) CommentPlan(ctx context.Context, tc *atlasaction.TriggerContext, p *atlasexec.SchemaPlan) error {
@@ -3858,11 +3945,11 @@ func (m *mockSCM) CommentSchemaLint(ctx context.Context, tc *atlasaction.Trigger
 func (m *mockSCM) comment(_ context.Context, _ *atlasaction.PullRequest, id string, _ string) error {
 	var (
 		method  = http.MethodPatch
-		urlPath = "/repos/ariga/atlas-action/issues/comments/1"
+		urlPath = "/repos/step-security/atlas-action/issues/comments/1"
 	)
 	if _, ok := m.comments[id]; !ok {
 		method = http.MethodPost
-		urlPath = "/repos/ariga/atlas-action/issues/1/comments"
+		urlPath = "/repos/step-security/atlas-action/issues/1/comments"
 		if m.comments == nil {
 			m.comments = map[string]struct{}{}
 		}
@@ -3913,7 +4000,7 @@ func TestRenderTemplates(t *testing.T) {
 			"render-schema-plan":   renderTemplate[*atlasexec.SchemaPlan],
 			"render-plan-comment":  renderTemplate[*atlasaction.PlanComment],
 			"render-lint-comment":  renderTemplate[*atlasaction.LintComment],
-			"render-lint":          renderTemplate[*atlasexec.SummaryReport],
+			"render-lint":          renderTemplate[*atlasaction.MigrateLintReport],
 			"render-migrate-apply": renderTemplate[*atlasexec.MigrateApply],
 			"render-schema-lint":   renderTemplate[*atlasaction.SchemaLintReport],
 			"render-security-scan": renderTemplate[*atlasexec.SecurityScan],
@@ -4288,7 +4375,7 @@ func TestSchemaLint(t *testing.T) {
 		require.Len(t, comments, 1)
 		require.Contains(t, comments[0]["body"].(string), "Naming conventions")
 		require.Contains(t, comments[0]["body"].(string), "Rule \"primary-key-required\"")
-		require.Contains(t, comments[0]["body"].(string), "generated by ariga/atlas-action for file://schema.hcl")
+		require.Contains(t, comments[0]["body"].(string), "generated by step-security/atlas-action for file://schema.hcl")
 		require.Equal(t, 1, postCount)
 		require.Equal(t, 0, patchCount)
 		require.Equal(t, 0, deleteCount)
